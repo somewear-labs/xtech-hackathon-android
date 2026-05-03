@@ -156,16 +156,17 @@ class XTechAtakMap(override val parentLayout: RelativeLayout) : SomewearMap {
     }
 
     private fun initLocationComponent() {
+        val blue = Color.parseColor("#226FEE")
         mapView.location.enabled = true
         mapView.location.pulsingEnabled = true
-        mapView.location.pulsingColor = Color.RED
+        mapView.location.pulsingColor = blue
         mapView.location.locationPuck = LocationPuck2D(
-            shadowImage = ImageHolder.from(AtakLibsR.drawable.ic_my_location),
+            topImage = ImageHolder.from(R.drawable.my_location_dot),
             scaleExpression = interpolate {
                 linear()
                 zoom()
-                stop { literal(0.0); literal(0.6) }
-                stop { literal(20.0); literal(1.0) }
+                stop { literal(0.0); literal(0.5) }
+                stop { literal(20.0); literal(0.8) }
             }.toJson()
         )
     }

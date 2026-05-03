@@ -195,25 +195,25 @@ private fun StatePickerRow(
         modifier = Modifier
             .fillMaxWidth()
             .background(Color(0x22FFFFFF))
-            .padding(horizontal = 12.dp, vertical = 8.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         transitions.forEach { (state, label) ->
             val color = stateColor(state)
             Box(
                 modifier = Modifier
                     .weight(1f)
-                    .clip(RoundedCornerShape(4.dp))
+                    .clip(RoundedCornerShape(6.dp))
                     .background(color.copy(alpha = 0.12f))
-                    .border(0.5.dp, color.copy(alpha = 0.5f), RoundedCornerShape(4.dp))
+                    .border(1.dp, color.copy(alpha = 0.5f), RoundedCornerShape(6.dp))
                     .clickable { onStateSelected(state) }
-                    .padding(vertical = 6.dp),
+                    .padding(vertical = 12.dp),
                 contentAlignment = Alignment.Center
             ) {
                 Text(
                     text = label,
                     color = color,
-                    fontSize = 9.sp,
+                    fontSize = 16.sp,
                     fontWeight = FontWeight.Bold,
                     letterSpacing = 0.05.sp
                 )
@@ -265,15 +265,15 @@ private fun StateBadge(state: TargetState?, clickable: Boolean, onClick: () -> U
     val label = stateLabel(state)
     Box(
         modifier = Modifier
-            .clip(RoundedCornerShape(4.dp))
+            .clip(RoundedCornerShape(5.dp))
             .background(color.copy(alpha = 0.2f))
             .then(if (clickable) Modifier.clickable(onClick = onClick) else Modifier)
-            .padding(horizontal = 6.dp, vertical = 2.dp)
+            .padding(horizontal = 10.dp, vertical = 5.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(label, color = color, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.06.sp)
+            Text(label, color = color, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.06.sp)
             if (clickable) {
-                Text(" ▾", color = color.copy(alpha = 0.7f), fontSize = 8.sp)
+                Text(" ▾", color = color.copy(alpha = 0.7f), fontSize = 11.sp)
             }
         }
     }

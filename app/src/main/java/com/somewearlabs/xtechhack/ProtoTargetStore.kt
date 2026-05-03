@@ -36,7 +36,16 @@ object ProtoTargetStore {
         if (idx >= 0) {
             val existing = current[idx]
             if (!isValidTransition(existing.state, target.state)) return
-            current[idx] = target
+            val loc = target.tracking_location
+            val isZeroLocation = loc == null || (loc.latitude == 0 && loc.longitude == 0)
+            current[idx] = TargetResponse(
+                id = target.id,
+                updated_date = target.updated_date,
+                tracking_location = if (isZeroLocation) existing.tracking_location else loc,
+                state = target.state,
+                workspace_id = target.workspace_id,
+                bbox = target.bbox,
+            )
         } else {
             current.add(target)
         }

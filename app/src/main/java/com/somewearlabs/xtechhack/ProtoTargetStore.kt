@@ -53,7 +53,10 @@ object ProtoTargetStore {
         } else {
             current.add(target)
         }
-        _targets.value = current
+        _targets.value = current.sortedByDescending {
+            val ts = it.updated_date
+            if (ts != null) ts.seconds * 1_000_000_000L + ts.nanos else Long.MIN_VALUE
+        }
     }
 
     fun updateState(targetId: Int, newState: TargetState) {

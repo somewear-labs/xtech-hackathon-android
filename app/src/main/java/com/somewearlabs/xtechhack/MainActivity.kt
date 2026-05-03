@@ -71,8 +71,9 @@ class MainActivity : ComponentActivity(), AppStateProvider, HasSomewearDevice, H
         offlineMapsManager = OfflineMapsManager(this)
         mapController = MapController(findViewById(R.id.mapView))
 
+        val rightPanelPx = (340 * resources.displayMetrics.density).toDouble()
         findViewById<ImageButton>(R.id.center_location_fab).setOnClickListener {
-            atakMap.centerOnMyLocation()
+            atakMap.centerOnMyLocation(rightInsetPx = rightPanelPx)
         }
         findViewById<ImageButton>(R.id.map_style_button).setOnClickListener {
             atakMap.cycleStyle()

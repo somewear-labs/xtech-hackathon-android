@@ -8,6 +8,7 @@ import androidx.annotation.RequiresPermission
 import androidx.core.content.edit
 import com.mapbox.geojson.Point
 import com.mapbox.maps.CameraOptions
+import com.mapbox.maps.EdgeInsets
 import com.mapbox.maps.ImageHolder
 import com.mapbox.maps.MapView
 import com.mapbox.maps.Style
@@ -73,7 +74,7 @@ class XTechAtakMap(override val parentLayout: RelativeLayout) : SomewearMap {
         }
     }
 
-    fun centerOnMyLocation() {
+    fun centerOnMyLocation(rightInsetPx: Double = 0.0) {
         val location = locationManager?.currentLocation ?: return
         val point = Point.fromLngLat(location.longitude, location.latitude)
         mapView.mapboxMap.flyTo(
@@ -81,6 +82,7 @@ class XTechAtakMap(override val parentLayout: RelativeLayout) : SomewearMap {
                 .center(point)
                 .zoom(16.0)
                 .pitch(mapView.mapboxMap.cameraState.pitch)
+                .padding(EdgeInsets(0.0, 0.0, 0.0, rightInsetPx))
                 .build(),
             mapAnimationOptions { duration(800) }
         )

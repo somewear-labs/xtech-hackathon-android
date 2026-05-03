@@ -1,7 +1,6 @@
 package com.somewearlabs.xtechhack
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -30,7 +29,7 @@ import com.somewear.gen.TargetState
 import com.somewearlabs.ataklibs.targets.SelectedTargets
 import com.somewearlabs.ataklibs.targets.TargetData
 
-private val BG = Color(0xCC000000)
+private val BG = Color(0xBB000000)
 private val SURFACE = Color(0x22FFFFFF)
 private val TEXT_PRIMARY = Color(0xFFEBEBEB)
 private val TEXT_SECONDARY = Color(0xFF888888)
@@ -45,15 +44,14 @@ fun TargetListScreen(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(BG)
+            .padding(8.dp)
     ) {
-        Column(modifier = Modifier.fillMaxSize()) {
-            TargetHeader(
-                selectedCount = selectedTargets.size,
-                protoCount = protoTargets.size
-            )
-            HorizontalDivider(color = Color(0xFF2E2E2E))
-
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .clip(RoundedCornerShape(8.dp))
+                .background(BG)
+        ) {
             if (selectedTargets.isEmpty() && protoTargets.isEmpty()) {
                 EmptyState()
             } else {
@@ -83,25 +81,6 @@ fun TargetListScreen(
     }
 }
 
-@Composable
-private fun TargetHeader(selectedCount: Int, protoCount: Int) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(Color(0xFF222222))
-            .padding(horizontal = 18.dp, vertical = 14.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Text("Targets", color = TEXT_PRIMARY, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-        val total = selectedCount + protoCount
-        Text(
-            if (total == 1) "1 active" else "$total active",
-            color = TEXT_DIM,
-            fontSize = 13.sp
-        )
-    }
-}
 
 @Composable
 private fun SectionLabel(text: String) {

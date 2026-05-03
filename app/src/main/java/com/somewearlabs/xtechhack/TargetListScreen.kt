@@ -86,15 +86,13 @@ fun TargetListScreen() {
             if (selectedTargets.isEmpty() && protoTargets.isEmpty()) {
                 EmptyState()
             } else {
+                if (protoTargets.isNotEmpty()) {
+                    TacticalHeader(count = protoTargets.size)
+                }
                 LazyColumn(modifier = Modifier.fillMaxSize()) {
-                    if (protoTargets.isNotEmpty()) {
-                        item {
-                            SectionLabel("REPORTED TARGETS (${protoTargets.size})")
-                        }
-                        items(protoTargets, key = { it.id }) { target ->
-                            ProtoTargetRow(target)
-                            HorizontalDivider(color = Color(0xFF1A1A1A), thickness = 0.5.dp)
-                        }
+                    items(protoTargets, key = { it.id }) { target ->
+                        ProtoTargetRow(target)
+                        HorizontalDivider(color = Color(0xFF1A1A1A), thickness = 0.5.dp)
                     }
 
                     if (selectedTargets.isNotEmpty()) {
@@ -113,13 +111,49 @@ fun TargetListScreen() {
 }
 
 @Composable
+private fun TacticalHeader(count: Int) {
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 14.dp, end = 14.dp, top = 11.dp, bottom = 9.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = "▸",
+                color = Color(0xFF5A8A5A),
+                fontSize = 9.sp,
+                modifier = Modifier.padding(end = 6.dp)
+            )
+            Text(
+                text = "REPORTED TARGETS",
+                color = Color(0xFF8A8A8A),
+                fontSize = 10.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 2.sp,
+                modifier = Modifier.weight(1f)
+            )
+            Text(
+                text = "%02d".format(count),
+                color = Color(0xFF5A8A5A),
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 1.sp
+            )
+        }
+        HorizontalDivider(color = Color(0xFF2A2A2A), thickness = 1.dp)
+    }
+}
+
+@Composable
 private fun SectionLabel(text: String) {
     Text(
         text = text,
-        color = TEXT_DIM,
+        color = Color(0xFF8A8A8A),
         fontSize = 10.sp,
-        letterSpacing = 0.08.sp,
-        modifier = Modifier.padding(start = 18.dp, end = 18.dp, top = 12.dp, bottom = 4.dp)
+        letterSpacing = 1.5.sp,
+        fontWeight = FontWeight.Bold,
+        modifier = Modifier.padding(start = 14.dp, end = 14.dp, top = 12.dp, bottom = 6.dp)
     )
 }
 

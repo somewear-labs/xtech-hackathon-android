@@ -63,7 +63,7 @@ class MapController(private val mapView: MapView) {
         var moveAnimator: ValueAnimator? = null
     )
 
-    private val protoAnnotations = mutableMapOf<Long, ProtoAnnotation>()
+    private val protoAnnotations = mutableMapOf<Int, ProtoAnnotation>()
 
     private val targetUids = mutableSetOf<String>()
     private val targetAnimators = mutableMapOf<String, ObjectAnimator>()
@@ -144,14 +144,14 @@ class MapController(private val mapView: MapView) {
         logger().debug("MapController: added proto target ${target.id}")
     }
 
-    private fun removeProtoAnnotation(id: Long) {
+    private fun removeProtoAnnotation(id: Int) {
         protoAnnotations.remove(id)?.let { ann ->
             ann.moveAnimator?.cancel()
             annotationManager.removeViewAnnotation(ann.view)
         }
     }
 
-    private fun animateProtoTo(id: Long, ann: ProtoAnnotation, target: Point, state: TargetState?) {
+    private fun animateProtoTo(id: Int, ann: ProtoAnnotation, target: Point, state: TargetState?) {
         ann.view.findViewById<View>(R.id.target_box).background.mutate().setTint(stateColorInt(state))
 
         if (ann.visualPoint == target) return

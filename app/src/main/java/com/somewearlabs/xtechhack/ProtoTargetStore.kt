@@ -1,5 +1,6 @@
 package com.somewearlabs.xtechhack
 
+import android.util.Log
 import com.mapbox.geojson.Point
 import com.somewear.gen.TargetResponse
 import com.somewear.gen.TargetState
@@ -26,16 +27,20 @@ object ProtoTargetStore {
     val targets: StateFlow<List<TargetResponse>> = _targets.asStateFlow()
 
     val centerOnRequest = MutableSharedFlow<Point>(extraBufferCapacity = 1)
-    val stateUpdateRequest = MutableSharedFlow<Pair<Long, TargetState>>(extraBufferCapacity = 8)
+    val stateUpdateRequest = MutableSharedFlow<Pair<Int, TargetState>>(extraBufferCapacity = 8)
 
     var activeConversationId: String? = null
 
     fun upsert(target: TargetResponse) {
         val current = _targets.value.toMutableList()
         val idx = current.indexOfFirst { it.id == target.id }
+        Log.d("ProtoTargetStore", "upsert: incoming id=${target.id} state=${target.state} existingIds=${current.map { it.id }} match=${idx >= 0}")
         if (idx >= 0) {
             val existing = current[idx]
-            if (!isValidTransition(existing.state, target.state)) return
+            if (!isValidTransition(existing.state, target.state)) {
+                Log.d("ProtoTargetStore", "upsert: BLOCKED id=${target.id} transition=${existing.state}→${target.state}")
+                return
+            }
             val loc = target.tracking_location
             val isZeroLocation = loc == null || (loc.latitude == 0 && loc.longitude == 0)
             current[idx] = TargetResponse(
@@ -44,7 +49,6 @@ object ProtoTargetStore {
                 tracking_location = if (isZeroLocation) existing.tracking_location else loc,
                 state = target.state,
                 workspace_id = target.workspace_id,
-                bbox = target.bbox,
             )
         } else {
             current.add(target)
@@ -52,7 +56,7 @@ object ProtoTargetStore {
         _targets.value = current
     }
 
-    fun updateState(targetId: Long, newState: TargetState) {
+    fun updateState(targetId: Int, newState: TargetState) {
         val current = _targets.value.toMutableList()
         val idx = current.indexOfFirst { it.id == targetId }
         if (idx < 0) return
@@ -64,7 +68,6 @@ object ProtoTargetStore {
             tracking_location = old.tracking_location,
             state = newState,
             workspace_id = old.workspace_id,
-            bbox = old.bbox,
         )
         _targets.value = current
         stateUpdateRequest.tryEmit(Pair(targetId, newState))

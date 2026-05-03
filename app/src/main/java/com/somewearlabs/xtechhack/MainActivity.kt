@@ -24,7 +24,9 @@ import com.somewearlabs.ataklibs.AppOptions
 import com.somewearlabs.ataklibs.SomewearApp
 import android.util.Base64
 import com.somewear.gen.TargetResponse
+import com.somewear.gen.TargetResponseDeltaList
 import com.somewear.gen.TargetState
+import com.somewear.gen.TrackingLocationDto
 import com.somewearlabs.ataklibs.conversation.ConversationSourceImpl
 import com.somewearlabs.ataklibs.extension.useRealm
 import com.somewearlabs.ataklibs.model.findMessageByParcelId
@@ -192,17 +194,20 @@ class MainActivity : ComponentActivity(), AppStateProvider, HasSomewearDevice, H
         val conversationSource = App.container.getSource<ConversationSourceImpl>(ConversationSourceImpl::class)
         conversationSource?.messageUpdates
             ?.onEach { update ->
+                android.util.Log.d("MsgUpdates", "messageUpdates fired: parcelId=${update.parcelId} state=${update.state}")
                 val message = conversationSource.useRealm { realm ->
                     realm.findMessageByParcelId(update.parcelId)
-                } ?: return@onEach
+                } ?: run {
+                    android.util.Log.w("MsgUpdates", "findMessageByParcelId returned null for parcelId=${update.parcelId}")
+                    return@onEach
+                }
 
-                val target = runCatching {
-                    val bytes = Base64.decode(message.text, Base64.DEFAULT)
-                    TargetResponse.ADAPTER.decode(bytes)
-                }.getOrNull()
+                val decodedTargets = runCatching {
+                    decodeTargetBytes(Base64.decode(message.text, Base64.DEFAULT))
+                }.getOrElse { emptyList() }
 
-                if (target != null) {
-                    ProtoTargetStore.upsert(target)
+                if (decodedTargets.isNotEmpty()) {
+                    decodedTargets.forEach { ProtoTargetStore.upsert(it) }
                     if (ProtoTargetStore.activeConversationId == null) {
                         val convId = conversationSource.useRealm { realm ->
                             realm.findMessageByParcelId(update.parcelId)?.conversation?.id
@@ -210,9 +215,8 @@ class MainActivity : ComponentActivity(), AppStateProvider, HasSomewearDevice, H
                         if (convId != null) ProtoTargetStore.activeConversationId = convId
                     }
                     logger().debug(
-                        "Target decoded: id=${target.id} state=${target.state} " +
-                        "lat=${target.tracking_location?.latitude?.div(1e7)} " +
-                        "lng=${target.tracking_location?.longitude?.div(1e7)}"
+                        "Targets decoded: n=${decodedTargets.size} " +
+                        decodedTargets.joinToString { "id=${it.id} state=${it.state}" }
                     )
                 } else {
                     logger().debug(
@@ -324,4 +328,57 @@ class MainActivity : ComponentActivity(), AppStateProvider, HasSomewearDevice, H
 
     override val state: StateFlow<ApplicationState>
         get() = TODO("Not yet implemented")
+}
+
+private fun decodeTargetBytes(bytes: ByteArray): List<TargetResponse> {
+    val b64Preview = android.util.Base64.encodeToString(bytes, android.util.Base64.NO_WRAP).take(64)
+    android.util.Log.d("decodeTargets", "bytes=${bytes.size} b64prefix=$b64Preview")
+
+    // Try TargetResponseDeltaList first (format sent by target_manager since the delta-compression update).
+    // base_target being non-null is the reliable indicator that we parsed a DeltaList rather than
+    // noise, because the wire type of field 1 differs between the two messages (LENGTH_DELIMITED
+    // sub-message vs. VARINT id), so a raw TargetResponse will never produce a non-null base_target.
+    runCatching {
+        val batch = TargetResponseDeltaList.ADAPTER.decode(bytes)
+        val base = batch.base_target ?: run {
+            android.util.Log.d("decodeTargets", "DeltaList: base_target=null, falling through")
+            return@runCatching null
+        }
+        android.util.Log.d("decodeTargets", "DeltaList path: base id=${base.id} state=${base.state} deltas=${batch.deltas.size}")
+        val wsId = batch.workspace_id.takeIf { it != 0L } ?: base.workspace_id
+        val results = mutableListOf(
+            if (wsId != base.workspace_id) base.copy(workspace_id = wsId) else base
+        )
+        for (d in batch.deltas) {
+            val baseLoc = base.tracking_location
+            val loc = if (d.location_delta != null) {
+                TrackingLocationDto(
+                    longitude = (baseLoc?.longitude ?: 0) + d.location_delta.longitudeDelta,
+                    latitude  = (baseLoc?.latitude  ?: 0) + d.location_delta.latitudeDelta,
+                    altitude  = (baseLoc?.altitude  ?: 0) + d.location_delta.altitudeDelta,
+                )
+            } else baseLoc
+            results += TargetResponse(
+                id = base.id + d.id_delta,
+                updated_date = d.updated_date ?: base.updated_date,
+                tracking_location = loc,
+                state = d.state ?: base.state,
+                workspace_id = wsId,
+            )
+        }
+        results
+    }.getOrNull()?.let { return it }
+
+    // Legacy: single TargetResponse (pre-delta senders).
+    runCatching {
+        val t = TargetResponse.ADAPTER.decode(bytes)
+        android.util.Log.d("decodeTargets", "single TargetResponse: id=${t.id} state=${t.state}")
+        if (t.id != 0) listOf(t) else null
+    }.getOrElse { e ->
+        android.util.Log.w("decodeTargets", "single TargetResponse decode failed: $e")
+        null
+    }?.let { return it }
+
+    android.util.Log.w("decodeTargets", "both decode paths failed, returning empty")
+    return emptyList()
 }

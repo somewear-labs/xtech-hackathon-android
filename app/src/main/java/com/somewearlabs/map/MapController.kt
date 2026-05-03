@@ -186,9 +186,7 @@ class MapController(private val mapView: MapView) {
     }
 
     private fun stateColorInt(state: TargetState?) = when (state) {
-        TargetState.TARGET_STATE_ACTIVE      -> Color.parseColor("#226FEE")
-        TargetState.TARGET_STATE_ACQUIRED    -> Color.parseColor("#1EB982")
-        TargetState.TARGET_STATE_LOST        -> Color.parseColor("#F8C100")
+        TargetState.TARGET_STATE_CONFIRMED   -> Color.parseColor("#226FEE")
         TargetState.TARGET_STATE_NEUTRALIZED -> Color.parseColor("#E4591D")
         TargetState.TARGET_STATE_INACTIVE    -> Color.parseColor("#9B9B9B")
         else                                 -> Color.parseColor("#5F666C")

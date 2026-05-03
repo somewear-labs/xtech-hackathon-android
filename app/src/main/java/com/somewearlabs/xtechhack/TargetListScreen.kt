@@ -41,23 +41,31 @@ private val TEXT_PRIMARY = Color(0xFFEBEBEB)
 private val TEXT_SECONDARY = Color(0xFF888888)
 private val TEXT_DIM = Color(0xFF484848)
 
-// Web app colors
+// State machine: UNKNOWN → CONFIRMED | INACTIVE; CONFIRMED → NEUTRALIZED; terminals: INACTIVE, NEUTRALIZED
+private fun validTransitions(state: TargetState?): List<Pair<TargetState, String>> = when (state) {
+    TargetState.TARGET_STATE_UNKNOWN    -> listOf(
+        TargetState.TARGET_STATE_CONFIRMED   to "CONFIRM",
+        TargetState.TARGET_STATE_INACTIVE    to "DISMISS"
+    )
+    TargetState.TARGET_STATE_CONFIRMED  -> listOf(
+        TargetState.TARGET_STATE_NEUTRALIZED to "NEUTRALIZE"
+    )
+    else -> emptyList()
+}
+
 private fun stateColor(state: TargetState?) = when (state) {
-    TargetState.TARGET_STATE_ACTIVE      -> Color(0xFF226FEE)
-    TargetState.TARGET_STATE_ACQUIRED    -> Color(0xFF1EB982)
-    TargetState.TARGET_STATE_LOST        -> Color(0xFFF8C100)
+    TargetState.TARGET_STATE_CONFIRMED   -> Color(0xFF226FEE)
     TargetState.TARGET_STATE_NEUTRALIZED -> Color(0xFFE4591D)
     TargetState.TARGET_STATE_INACTIVE    -> Color(0xFF9B9B9B)
     else                                 -> Color(0xFF5F666C)
 }
 
-private val STATE_OPTIONS = listOf(
-    TargetState.TARGET_STATE_ACTIVE      to "ACTV",
-    TargetState.TARGET_STATE_ACQUIRED    to "ACQD",
-    TargetState.TARGET_STATE_LOST        to "LOST",
-    TargetState.TARGET_STATE_NEUTRALIZED to "NEUT",
-    TargetState.TARGET_STATE_INACTIVE    to "INAC",
-)
+private fun stateLabel(state: TargetState?) = when (state) {
+    TargetState.TARGET_STATE_CONFIRMED   -> "CONFIRMED"
+    TargetState.TARGET_STATE_NEUTRALIZED -> "NEUTRALIZED"
+    TargetState.TARGET_STATE_INACTIVE    -> "INACTIVE"
+    else                                 -> "UNKNOWN"
+}
 
 @Composable
 fun TargetListScreen() {
@@ -104,7 +112,6 @@ fun TargetListScreen() {
     }
 }
 
-
 @Composable
 private fun SectionLabel(text: String) {
     Text(
@@ -118,8 +125,9 @@ private fun SectionLabel(text: String) {
 
 @Composable
 private fun ProtoTargetRow(target: TargetResponse) {
+    val transitions = validTransitions(target.state)
     var showPicker by remember(target.id) { mutableStateOf(false) }
-    val stateColor = stateColor(target.state)
+    val color = stateColor(target.state)
     val loc = target.tracking_location
     val lat = loc?.latitude?.div(1e7) ?: 0.0
     val lng = loc?.longitude?.div(1e7) ?: 0.0
@@ -140,7 +148,7 @@ private fun ProtoTargetRow(target: TargetResponse) {
                 modifier = Modifier
                     .size(8.dp)
                     .clip(CircleShape)
-                    .background(stateColor)
+                    .background(color)
             )
             Column(
                 modifier = Modifier
@@ -161,13 +169,14 @@ private fun ProtoTargetRow(target: TargetResponse) {
             }
             StateBadge(
                 state = target.state,
-                onClick = { showPicker = !showPicker }
+                clickable = transitions.isNotEmpty(),
+                onClick = { if (transitions.isNotEmpty()) showPicker = !showPicker }
             )
         }
 
-        if (showPicker) {
+        if (showPicker && transitions.isNotEmpty()) {
             StatePickerRow(
-                currentState = target.state,
+                transitions = transitions,
                 onStateSelected = { newState ->
                     ProtoTargetStore.updateState(target.id, newState)
                     showPicker = false
@@ -178,29 +187,27 @@ private fun ProtoTargetRow(target: TargetResponse) {
 }
 
 @Composable
-private fun StatePickerRow(currentState: TargetState?, onStateSelected: (TargetState) -> Unit) {
+private fun StatePickerRow(
+    transitions: List<Pair<TargetState, String>>,
+    onStateSelected: (TargetState) -> Unit
+) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .background(Color(0x22FFFFFF))
             .padding(horizontal = 12.dp, vertical = 8.dp),
-        horizontalArrangement = Arrangement.spacedBy(6.dp)
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        STATE_OPTIONS.forEach { (state, label) ->
+        transitions.forEach { (state, label) ->
             val color = stateColor(state)
-            val isSelected = state == currentState
             Box(
                 modifier = Modifier
                     .weight(1f)
                     .clip(RoundedCornerShape(4.dp))
-                    .background(color.copy(alpha = if (isSelected) 0.25f else 0.08f))
-                    .border(
-                        width = if (isSelected) 1.dp else 0.5.dp,
-                        color = color.copy(alpha = if (isSelected) 1f else 0.35f),
-                        shape = RoundedCornerShape(4.dp)
-                    )
+                    .background(color.copy(alpha = 0.12f))
+                    .border(0.5.dp, color.copy(alpha = 0.5f), RoundedCornerShape(4.dp))
                     .clickable { onStateSelected(state) }
-                    .padding(vertical = 5.dp),
+                    .padding(vertical = 6.dp),
                 contentAlignment = Alignment.Center
             ) {
                 Text(
@@ -253,24 +260,22 @@ private fun SelectedTargetRow(target: TargetData) {
 }
 
 @Composable
-private fun StateBadge(state: TargetState?, onClick: () -> Unit) {
+private fun StateBadge(state: TargetState?, clickable: Boolean, onClick: () -> Unit) {
     val color = stateColor(state)
-    val label = when (state) {
-        TargetState.TARGET_STATE_ACTIVE      -> "ACTIVE"
-        TargetState.TARGET_STATE_ACQUIRED    -> "ACQUIRED"
-        TargetState.TARGET_STATE_LOST        -> "LOST"
-        TargetState.TARGET_STATE_NEUTRALIZED -> "NEUTRALIZED"
-        TargetState.TARGET_STATE_INACTIVE    -> "INACTIVE"
-        else                                 -> "UNKNOWN"
-    }
+    val label = stateLabel(state)
     Box(
         modifier = Modifier
             .clip(RoundedCornerShape(4.dp))
             .background(color.copy(alpha = 0.2f))
-            .clickable(onClick = onClick)
+            .then(if (clickable) Modifier.clickable(onClick = onClick) else Modifier)
             .padding(horizontal = 6.dp, vertical = 2.dp)
     ) {
-        Text(label, color = color, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.06.sp)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(label, color = color, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.06.sp)
+            if (clickable) {
+                Text(" ▾", color = color.copy(alpha = 0.7f), fontSize = 8.sp)
+            }
+        }
     }
 }
 

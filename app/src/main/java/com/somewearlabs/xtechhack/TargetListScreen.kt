@@ -36,10 +36,9 @@ private val TEXT_SECONDARY = Color(0xFF888888)
 private val TEXT_DIM = Color(0xFF484848)
 
 @Composable
-fun TargetListScreen(
-    protoTargets: List<TargetResponse> = emptyList()
-) {
+fun TargetListScreen() {
     val selectedTargets by SelectedTargets.selectedTargets.collectAsState()
+    val protoTargets by ProtoTargetStore.targets.collectAsState()
 
     Box(
         modifier = Modifier

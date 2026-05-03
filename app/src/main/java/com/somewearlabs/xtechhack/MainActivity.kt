@@ -22,6 +22,11 @@ import com.mapbox.maps.MapView
 import com.somewearlabs.ataklibs.App
 import com.somewearlabs.ataklibs.AppOptions
 import com.somewearlabs.ataklibs.SomewearApp
+import android.util.Base64
+import com.somewear.gen.TargetResponse
+import com.somewearlabs.ataklibs.conversation.ConversationSourceImpl
+import com.somewearlabs.ataklibs.extension.useRealm
+import com.somewearlabs.ataklibs.model.findMessageByParcelId
 import com.somewearlabs.ataklibs.notification.NotificationInfo
 import com.somewearlabs.ataklibs.service.ServiceEvent
 import com.somewearlabs.ataklibs.ui.SomewearInflaterWrapper
@@ -175,6 +180,35 @@ class MainActivity : ComponentActivity(), AppStateProvider, HasSomewearDevice, H
         atakMap.onStart()
         atakMap.locationUpdates
             ?.onEach { loc -> logger().debug("GPS: lat=${loc?.latitude} lng=${loc?.longitude} acc=${loc?.accuracy}") }
+            ?.launchIn(Scopes.main())
+
+        val conversationSource = App.container.getSource<ConversationSourceImpl>(ConversationSourceImpl::class)
+        conversationSource?.messageUpdates
+            ?.onEach { update ->
+                val message = conversationSource.useRealm { realm ->
+                    realm.findMessageByParcelId(update.parcelId)
+                } ?: return@onEach
+
+                val target = runCatching {
+                    val bytes = Base64.decode(message.text, Base64.DEFAULT)
+                    TargetResponse.ADAPTER.decode(bytes)
+                }.getOrNull()
+
+                if (target != null) {
+                    ProtoTargetStore.upsert(target)
+                    logger().debug(
+                        "Target decoded: id=${target.id} state=${target.state} " +
+                        "lat=${target.tracking_location?.latitude?.div(1e7)} " +
+                        "lng=${target.tracking_location?.longitude?.div(1e7)}"
+                    )
+                } else {
+                    logger().debug(
+                        "Message update (non-target): parcelId=${update.parcelId} " +
+                        "state=${update.state} sender=${message.sender?.callsign ?: "self"} " +
+                        "text='${message.text}'"
+                    )
+                }
+            }
             ?.launchIn(Scopes.main())
 
         somewearApp!!.inflate(

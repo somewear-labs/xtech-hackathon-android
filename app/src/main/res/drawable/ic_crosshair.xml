@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+
+    <!-- Red ring, radius 10, stroke 1.5, centered at 12,12 -->
+    <path
+        android:pathData="M12,12 m-10,0 a10,10 0 1,0 20,0 a10,10 0 1,0 -20,0"
+        android:fillColor="#00000000"
+        android:strokeColor="#FF3030"
+        android:strokeWidth="1.5" />
+
+    <!-- Top tick: from ring inward, stops before dot (dot radius=4, gap at radius 5) -->
+    <path android:fillColor="#FF3030" android:pathData="M11,3.5 L13,3.5 L13,7 L11,7 Z" />
+    <!-- Bottom tick -->
+    <path android:fillColor="#FF3030" android:pathData="M11,17 L13,17 L13,20.5 L11,20.5 Z" />
+    <!-- Left tick -->
+    <path android:fillColor="#FF3030" android:pathData="M3.5,11 L7,11 L7,13 L3.5,13 Z" />
+    <!-- Right tick -->
+    <path android:fillColor="#FF3030" android:pathData="M17,11 L20.5,11 L20.5,13 L17,13 Z" />
+
+</vector>

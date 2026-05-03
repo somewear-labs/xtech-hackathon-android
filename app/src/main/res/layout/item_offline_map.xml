@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="horizontal"
+    android:background="@drawable/bg_tactical_item"
+    android:paddingTop="11dp"
+    android:paddingBottom="11dp"
+    android:paddingEnd="12dp"
+    android:gravity="center_vertical">
+
+    <!-- Left status stripe -->
+    <View
+        android:id="@+id/statusStripe"
+        android:layout_width="3dp"
+        android:layout_height="36dp"
+        android:layout_marginEnd="14dp"
+        android:background="#555555"
+        tools:background="#3D9E78" />
+
+    <!-- Content -->
+    <LinearLayout
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1"
+        android:orientation="vertical">
+
+        <TextView
+            android:id="@+id/mapName"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:textSize="14sp"
+            android:textStyle="bold"
+            android:textColor="#EBEBEB"
+            tools:text="Downtown" />
+
+        <TextView
+            android:id="@+id/mapStatus"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:textSize="12sp"
+            android:textColor="#888888"
+            android:layout_marginTop="2dp"
+            tools:text="Ready" />
+
+        <ProgressBar
+            android:id="@+id/mapProgressBar"
+            style="@android:style/Widget.ProgressBar.Horizontal"
+            android:layout_width="match_parent"
+            android:layout_height="3dp"
+            android:layout_marginTop="7dp"
+            android:progressDrawable="@drawable/progress_tactical"
+            android:visibility="gone"
+            tools:progress="60"
+            tools:visibility="visible" />
+
+    </LinearLayout>
+
+    <!-- Action button -->
+    <ImageButton
+        android:id="@+id/mapActionBtn"
+        android:layout_width="36dp"
+        android:layout_height="36dp"
+        android:background="?attr/selectableItemBackgroundBorderless"
+        android:src="@drawable/ic_trash"
+        android:scaleType="centerInside"
+        android:padding="8dp"
+        android:layout_marginStart="4dp"
+        android:contentDescription="Delete map" />
+
+</LinearLayout>

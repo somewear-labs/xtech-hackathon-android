@@ -1,0 +1,105 @@
+<?xml version="1.0" encoding="utf-8"?>
+<RelativeLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/mainLayout"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    tools:context="com.somewearlabs.xtechhack.MainActivity">
+
+    <!-- Map fills the entire screen; right panel overlays on top -->
+    <com.mapbox.maps.MapView
+        android:id="@+id/mapView"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        app:mapbox_cameraBearing="0.0"
+        app:mapbox_cameraPitch="0.0"
+        app:mapbox_cameraTargetLat="39.5"
+        app:mapbox_cameraTargetLng="-98.0"
+        app:mapbox_cameraZoom="2.0"
+        app:mapbox_locationComponentEnabled="true"
+        app:mapbox_locationComponentPuckBearing="heading" />
+
+    <!-- Right overlay panel: SDK UI and target list swap inside here -->
+    <FrameLayout
+        android:id="@+id/right_panel"
+        android:layout_width="340dp"
+        android:layout_height="match_parent"
+        android:layout_alignParentTop="true"
+        android:layout_alignParentEnd="true"
+        android:layout_alignParentBottom="true">
+
+        <FrameLayout
+            android:id="@+id/fragment_container"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent" />
+
+        <androidx.compose.ui.platform.ComposeView
+            android:id="@+id/target_panel"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:visibility="gone" />
+
+    </FrameLayout>
+
+    <!-- FABs clamped to the left edge of the right panel -->
+    <LinearLayout
+        android:id="@+id/map_controls"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_alignParentBottom="true"
+        android:layout_toStartOf="@id/right_panel"
+        android:layout_marginEnd="12dp"
+        android:layout_marginBottom="16dp"
+        android:orientation="vertical"
+        android:gravity="center_horizontal">
+
+        <ImageButton
+            android:id="@+id/center_location_fab"
+            android:layout_width="40dp"
+            android:layout_height="40dp"
+            android:layout_marginBottom="10dp"
+            android:background="@drawable/map_fab_background"
+            android:src="@drawable/ic_gps_fixed"
+            android:tint="@android:color/white"
+            android:contentDescription="Center on my location"
+            android:padding="8dp"
+            android:scaleType="centerInside" />
+
+        <ImageButton
+            android:id="@+id/map_style_button"
+            android:layout_width="40dp"
+            android:layout_height="40dp"
+            android:background="@drawable/map_fab_background"
+            android:src="@drawable/ic_layers"
+            android:tint="@android:color/white"
+            android:contentDescription="Toggle map style"
+            android:padding="8dp"
+            android:scaleType="centerInside" />
+
+        <ImageButton
+            android:id="@+id/offline_maps_button"
+            android:layout_width="40dp"
+            android:layout_height="40dp"
+            android:layout_marginTop="10dp"
+            android:background="@drawable/map_fab_background"
+            android:src="@drawable/ic_offline_download"
+            android:contentDescription="Offline maps"
+            android:padding="8dp"
+            android:scaleType="centerInside" />
+
+        <ImageButton
+            android:id="@+id/targets_fab"
+            android:layout_width="40dp"
+            android:layout_height="40dp"
+            android:layout_marginTop="10dp"
+            android:background="@drawable/map_fab_background"
+            android:src="@drawable/ic_target"
+            android:tint="@android:color/white"
+            android:contentDescription="Targets"
+            android:padding="8dp"
+            android:scaleType="centerInside" />
+
+    </LinearLayout>
+
+</RelativeLayout>

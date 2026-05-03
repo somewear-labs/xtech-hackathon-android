@@ -1,0 +1,51 @@
+buildscript {
+    ext {
+        kotlin_version = '2.2.0'
+        coroutines_version = '1.8.0'
+        appcompat_version = '1.3.0'
+        junit_version = '4.13.2'
+        turbine_version = '1.0.0'
+        somewear_sdk_version = '2.6.1'
+    }
+
+    repositories {
+        google()
+        mavenCentral()
+        maven { url "https://jitpack.io" }
+    }
+
+    dependencies {
+        classpath("com.android.tools:r8:8.13.19")
+        classpath 'com.android.tools.build:gradle:8.10.0'
+        classpath "org.jetbrains.kotlin:kotlin-gradle-plugin:$kotlin_version"
+        classpath 'com.google.gms:google-services:4.4.2'
+        classpath 'com.squareup.wire:wire-gradle-plugin:5.3.1'
+        classpath("org.jetbrains.kotlin.plugin.compose:org.jetbrains.kotlin.plugin.compose.gradle.plugin:$kotlin_version")
+    }
+}
+
+allprojects {
+    repositories {
+        google()
+        maven { url 'https://maven.google.com/' }
+        maven { url "https://jitpack.io" }
+        maven {
+            credentials {
+                username findProperty('somewearArtifactsUsername') ?: ''
+                password findProperty('somewearArtifactsPassword') ?: ''
+            }
+            url "https://somewear-artifacts.appspot.com"
+        }
+        mavenCentral()
+        maven {
+            url = uri("https://api.mapbox.com/downloads/v2/releases/maven")
+            credentials.username = "mapbox"
+            credentials.password = project.properties['MAPBOX_DOWNLOADS_TOKEN'] ?: ""
+            authentication { basic(BasicAuthentication) }
+        }
+    }
+}
+
+tasks.register('clean', Delete) {
+    delete rootProject.buildDir
+}

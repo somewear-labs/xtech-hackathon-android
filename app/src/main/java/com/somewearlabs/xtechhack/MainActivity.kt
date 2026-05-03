@@ -24,6 +24,7 @@ import com.somewearlabs.ataklibs.AppOptions
 import com.somewearlabs.ataklibs.SomewearApp
 import android.util.Base64
 import com.somewear.gen.TargetResponse
+import com.somewear.gen.TargetState
 import com.somewearlabs.ataklibs.conversation.ConversationSourceImpl
 import com.somewearlabs.ataklibs.extension.useRealm
 import com.somewearlabs.ataklibs.model.findMessageByParcelId
@@ -53,6 +54,7 @@ class MainActivity : ComponentActivity(), AppStateProvider, HasSomewearDevice, H
     private var broadcastReceiver: BroadcastReceiver? = null
     private var mapController: MapController? = null
     private var offlineMapsManager: OfflineMapsManager? = null
+    private var rightPanelPx: Double = 0.0
 
     private val broadcastReceiverFilter = IntentFilter().apply {
         addAction(UsbManager.ACTION_USB_DEVICE_ATTACHED)
@@ -76,7 +78,7 @@ class MainActivity : ComponentActivity(), AppStateProvider, HasSomewearDevice, H
         offlineMapsManager = OfflineMapsManager(this)
         mapController = MapController(findViewById(R.id.mapView))
 
-        val rightPanelPx = (340 * resources.displayMetrics.density).toDouble()
+        rightPanelPx = (340 * resources.displayMetrics.density).toDouble()
         findViewById<ImageButton>(R.id.center_location_fab).setOnClickListener {
             atakMap.centerOnMyLocation(rightInsetPx = rightPanelPx)
         }
@@ -172,6 +174,11 @@ class MainActivity : ComponentActivity(), AppStateProvider, HasSomewearDevice, H
             .launchIn(Scopes.main())
 
         mapController?.bind(somewearApp!!.locationUpdates)
+        mapController?.bindProtoTargets(ProtoTargetStore.targets)
+
+        ProtoTargetStore.centerOnRequest
+            .onEach { point -> atakMap.centerOn(point.latitude(), point.longitude(), rightPanelPx) }
+            .launchIn(Scopes.main())
 
         somewearApp!!.locationUpdates
             .onEach { logger().debug("Location update: ${it.location.user?.callsign}") }
@@ -196,6 +203,12 @@ class MainActivity : ComponentActivity(), AppStateProvider, HasSomewearDevice, H
 
                 if (target != null) {
                     ProtoTargetStore.upsert(target)
+                    if (ProtoTargetStore.activeConversationId == null) {
+                        val convId = conversationSource.useRealm { realm ->
+                            realm.findMessageByParcelId(update.parcelId)?.conversation?.id
+                        }
+                        if (convId != null) ProtoTargetStore.activeConversationId = convId
+                    }
                     logger().debug(
                         "Target decoded: id=${target.id} state=${target.state} " +
                         "lat=${target.tracking_location?.latitude?.div(1e7)} " +
@@ -210,6 +223,25 @@ class MainActivity : ComponentActivity(), AppStateProvider, HasSomewearDevice, H
                 }
             }
             ?.launchIn(Scopes.main())
+
+        ProtoTargetStore.stateUpdateRequest
+            .onEach { (targetId, newState) ->
+                val target = ProtoTargetStore.targets.value.firstOrNull { it.id == targetId } ?: return@onEach
+                val convId = ProtoTargetStore.activeConversationId ?: return@onEach
+                val conversation = conversationSource?.findConversation(convId) ?: return@onEach
+                val updated = TargetResponse(
+                    id = target.id,
+                    updated_date = target.updated_date,
+                    tracking_location = target.tracking_location,
+                    state = newState,
+                    workspace_id = target.workspace_id
+                )
+                val bytes = updated.encode()
+                val base64Text = Base64.encodeToString(bytes, Base64.DEFAULT)
+                conversationSource.sendMessage(base64Text, conversation)
+                logger().debug("State update sent: id=$targetId state=$newState")
+            }
+            .launchIn(Scopes.main())
 
         somewearApp!!.inflate(
             object : SomewearInflaterWrapper {

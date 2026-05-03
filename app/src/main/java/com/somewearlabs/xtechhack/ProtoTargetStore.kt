@@ -1,18 +1,63 @@
 package com.somewearlabs.xtechhack
 
+import com.mapbox.geojson.Point
 import com.somewear.gen.TargetResponse
+import com.somewear.gen.TargetState
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+
+// State machine: UNKNOWN → CONFIRMED | INACTIVE; CONFIRMED → NEUTRALIZED; terminals: INACTIVE, NEUTRALIZED
+private val STATE_TRANSITIONS: Map<TargetState, Set<TargetState>> = mapOf(
+    TargetState.TARGET_STATE_UNKNOWN     to setOf(TargetState.TARGET_STATE_CONFIRMED, TargetState.TARGET_STATE_INACTIVE),
+    TargetState.TARGET_STATE_CONFIRMED   to setOf(TargetState.TARGET_STATE_NEUTRALIZED),
+    TargetState.TARGET_STATE_NEUTRALIZED to emptySet(),
+    TargetState.TARGET_STATE_INACTIVE    to emptySet(),
+)
+
+private fun isValidTransition(from: TargetState?, to: TargetState): Boolean {
+    if (from == null || from == to) return true
+    return STATE_TRANSITIONS[from]?.contains(to) == true
+}
 
 object ProtoTargetStore {
     private val _targets = MutableStateFlow<List<TargetResponse>>(emptyList())
     val targets: StateFlow<List<TargetResponse>> = _targets.asStateFlow()
 
+    val centerOnRequest = MutableSharedFlow<Point>(extraBufferCapacity = 1)
+    val stateUpdateRequest = MutableSharedFlow<Pair<Long, TargetState>>(extraBufferCapacity = 8)
+
+    var activeConversationId: String? = null
+
     fun upsert(target: TargetResponse) {
         val current = _targets.value.toMutableList()
         val idx = current.indexOfFirst { it.id == target.id }
-        if (idx >= 0) current[idx] = target else current.add(target)
+        if (idx >= 0) {
+            val existing = current[idx]
+            if (!isValidTransition(existing.state, target.state)) return
+            current[idx] = target
+        } else {
+            current.add(target)
+        }
         _targets.value = current
+    }
+
+    fun updateState(targetId: Long, newState: TargetState) {
+        val current = _targets.value.toMutableList()
+        val idx = current.indexOfFirst { it.id == targetId }
+        if (idx < 0) return
+        val old = current[idx]
+        if (!isValidTransition(old.state, newState)) return
+        current[idx] = TargetResponse(
+            id = old.id,
+            updated_date = old.updated_date,
+            tracking_location = old.tracking_location,
+            state = newState,
+            workspace_id = old.workspace_id,
+            bbox = old.bbox,
+        )
+        _targets.value = current
+        stateUpdateRequest.tryEmit(Pair(targetId, newState))
     }
 }

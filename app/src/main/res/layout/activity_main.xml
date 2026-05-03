@@ -18,7 +18,9 @@
         app:mapbox_cameraTargetLng="-98.0"
         app:mapbox_cameraZoom="2.0"
         app:mapbox_locationComponentEnabled="true"
-        app:mapbox_locationComponentPuckBearing="heading" />
+        app:mapbox_locationComponentPuckBearing="heading"
+        app:mapbox_compassMarginRight="352dp"
+        app:mapbox_compassMarginTop="16dp" />
 
     <!-- Right overlay panel: SDK UI and target list swap inside here -->
     <FrameLayout

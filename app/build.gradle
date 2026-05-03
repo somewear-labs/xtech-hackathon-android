@@ -118,7 +118,7 @@ dependencies {
 
 wire {
     sourcePath {
-        srcDir("src/main/proto")
+        srcDir("../../xTechHack/wss")
     }
     kotlin {
         // generates Kotlin data classes into build/generated/source/wire

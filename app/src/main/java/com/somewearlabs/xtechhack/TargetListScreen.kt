@@ -1,6 +1,9 @@
 package com.somewearlabs.xtechhack
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -17,6 +20,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -34,6 +40,24 @@ private val SURFACE = Color(0x22FFFFFF)
 private val TEXT_PRIMARY = Color(0xFFEBEBEB)
 private val TEXT_SECONDARY = Color(0xFF888888)
 private val TEXT_DIM = Color(0xFF484848)
+
+// Web app colors
+private fun stateColor(state: TargetState?) = when (state) {
+    TargetState.TARGET_STATE_ACTIVE      -> Color(0xFF226FEE)
+    TargetState.TARGET_STATE_ACQUIRED    -> Color(0xFF1EB982)
+    TargetState.TARGET_STATE_LOST        -> Color(0xFFF8C100)
+    TargetState.TARGET_STATE_NEUTRALIZED -> Color(0xFFE4591D)
+    TargetState.TARGET_STATE_INACTIVE    -> Color(0xFF9B9B9B)
+    else                                 -> Color(0xFF5F666C)
+}
+
+private val STATE_OPTIONS = listOf(
+    TargetState.TARGET_STATE_ACTIVE      to "ACTV",
+    TargetState.TARGET_STATE_ACQUIRED    to "ACQD",
+    TargetState.TARGET_STATE_LOST        to "LOST",
+    TargetState.TARGET_STATE_NEUTRALIZED to "NEUT",
+    TargetState.TARGET_STATE_INACTIVE    to "INAC",
+)
 
 @Composable
 fun TargetListScreen() {
@@ -59,7 +83,7 @@ fun TargetListScreen() {
                         item {
                             SectionLabel("REPORTED TARGETS (${protoTargets.size})")
                         }
-                        items(protoTargets) { target ->
+                        items(protoTargets, key = { it.id }) { target ->
                             ProtoTargetRow(target)
                             HorizontalDivider(color = Color(0xFF1A1A1A), thickness = 0.5.dp)
                         }
@@ -94,42 +118,100 @@ private fun SectionLabel(text: String) {
 
 @Composable
 private fun ProtoTargetRow(target: TargetResponse) {
+    var showPicker by remember(target.id) { mutableStateOf(false) }
     val stateColor = stateColor(target.state)
     val loc = target.tracking_location
     val lat = loc?.latitude?.div(1e7) ?: 0.0
     val lng = loc?.longitude?.div(1e7) ?: 0.0
 
+    Column(modifier = Modifier.fillMaxWidth().background(SURFACE)) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable {
+                    ProtoTargetStore.centerOnRequest.tryEmit(
+                        com.mapbox.geojson.Point.fromLngLat(lng, lat)
+                    )
+                }
+                .padding(horizontal = 18.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(8.dp)
+                    .clip(CircleShape)
+                    .background(stateColor)
+            )
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(start = 12.dp)
+            ) {
+                Text(
+                    "ID ${target.id}",
+                    color = TEXT_PRIMARY,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.SemiBold
+                )
+                Text(
+                    "%.5f, %.5f".format(lat, lng),
+                    color = TEXT_SECONDARY,
+                    fontSize = 11.sp
+                )
+            }
+            StateBadge(
+                state = target.state,
+                onClick = { showPicker = !showPicker }
+            )
+        }
+
+        if (showPicker) {
+            StatePickerRow(
+                currentState = target.state,
+                onStateSelected = { newState ->
+                    ProtoTargetStore.updateState(target.id, newState)
+                    showPicker = false
+                }
+            )
+        }
+    }
+}
+
+@Composable
+private fun StatePickerRow(currentState: TargetState?, onStateSelected: (TargetState) -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .background(SURFACE)
-            .padding(horizontal = 18.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically
+            .background(Color(0x22FFFFFF))
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp)
     ) {
-        Box(
-            modifier = Modifier
-                .size(8.dp)
-                .clip(CircleShape)
-                .background(stateColor)
-        )
-        Column(
-            modifier = Modifier
-                .weight(1f)
-                .padding(start = 12.dp)
-        ) {
-            Text(
-                "ID ${target.id}",
-                color = TEXT_PRIMARY,
-                fontSize = 13.sp,
-                fontWeight = FontWeight.SemiBold
-            )
-            Text(
-                "%.5f, %.5f".format(lat, lng),
-                color = TEXT_SECONDARY,
-                fontSize = 11.sp
-            )
+        STATE_OPTIONS.forEach { (state, label) ->
+            val color = stateColor(state)
+            val isSelected = state == currentState
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .clip(RoundedCornerShape(4.dp))
+                    .background(color.copy(alpha = if (isSelected) 0.25f else 0.08f))
+                    .border(
+                        width = if (isSelected) 1.dp else 0.5.dp,
+                        color = color.copy(alpha = if (isSelected) 1f else 0.35f),
+                        shape = RoundedCornerShape(4.dp)
+                    )
+                    .clickable { onStateSelected(state) }
+                    .padding(vertical = 5.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = label,
+                    color = color,
+                    fontSize = 9.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 0.05.sp
+                )
+            }
         }
-        StateBadge(target.state)
     }
 }
 
@@ -171,19 +253,21 @@ private fun SelectedTargetRow(target: TargetData) {
 }
 
 @Composable
-private fun StateBadge(state: TargetState?) {
-    val (label, color) = when (state) {
-        TargetState.TARGET_STATE_ACTIVE     -> "ACTIVE"     to Color(0xFF3D9E78)
-        TargetState.TARGET_STATE_ACQUIRED   -> "ACQUIRED"   to Color(0xFF4A90D9)
-        TargetState.TARGET_STATE_LOST       -> "LOST"       to Color(0xFFC98A28)
-        TargetState.TARGET_STATE_NEUTRALIZED -> "NEUTRALIZED" to Color(0xFF888888)
-        TargetState.TARGET_STATE_INACTIVE   -> "INACTIVE"   to Color(0xFF555555)
-        else                                -> "UNKNOWN"    to Color(0xFF484848)
+private fun StateBadge(state: TargetState?, onClick: () -> Unit) {
+    val color = stateColor(state)
+    val label = when (state) {
+        TargetState.TARGET_STATE_ACTIVE      -> "ACTIVE"
+        TargetState.TARGET_STATE_ACQUIRED    -> "ACQUIRED"
+        TargetState.TARGET_STATE_LOST        -> "LOST"
+        TargetState.TARGET_STATE_NEUTRALIZED -> "NEUTRALIZED"
+        TargetState.TARGET_STATE_INACTIVE    -> "INACTIVE"
+        else                                 -> "UNKNOWN"
     }
     Box(
         modifier = Modifier
             .clip(RoundedCornerShape(4.dp))
             .background(color.copy(alpha = 0.2f))
+            .clickable(onClick = onClick)
             .padding(horizontal = 6.dp, vertical = 2.dp)
     ) {
         Text(label, color = color, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.06.sp)
@@ -195,13 +279,4 @@ private fun EmptyState() {
     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         Text("No targets", color = TEXT_DIM, fontSize = 13.sp)
     }
-}
-
-private fun stateColor(state: TargetState?) = when (state) {
-    TargetState.TARGET_STATE_ACTIVE      -> Color(0xFF3D9E78)
-    TargetState.TARGET_STATE_ACQUIRED    -> Color(0xFF4A90D9)
-    TargetState.TARGET_STATE_LOST        -> Color(0xFFC98A28)
-    TargetState.TARGET_STATE_NEUTRALIZED -> Color(0xFF888888)
-    TargetState.TARGET_STATE_INACTIVE    -> Color(0xFF555555)
-    else                                 -> Color(0xFF484848)
 }

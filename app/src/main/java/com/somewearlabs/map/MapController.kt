@@ -25,15 +25,19 @@ import com.mapbox.maps.plugin.animation.flyTo
 import com.mapbox.maps.plugin.locationcomponent.OnIndicatorPositionChangedListener
 import com.mapbox.maps.plugin.locationcomponent.location
 import com.somewearlabs.xtechhack.R
+import com.somewearlabs.xtechhack.ProtoTargetStore
 import com.somewearlabs.ataklibs.targets.SelectedTargets
 import com.somewearlabs.ataklibs.targets.TargetData
 import com.somewearlabs.ataklibs.tracking.TrackingSourceImpl
 import com.somewearlabs.ataklibs.util.Scopes
+import com.somewear.gen.TargetResponse
+import com.somewear.gen.TargetState
 import com.somewearlabs.somewearcore.api.logger
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 
@@ -52,6 +56,14 @@ class MapController(private val mapView: MapView) {
     private val polylineManager = mapView.annotations.createPolylineAnnotationManager()
     private val userAnnotations = mutableMapOf<String, UserAnnotation>()
     private val userColors = mutableMapOf<String, Int>()
+
+    private data class ProtoAnnotation(
+        val view: View,
+        var visualPoint: Point,
+        var moveAnimator: ValueAnimator? = null
+    )
+
+    private val protoAnnotations = mutableMapOf<Long, ProtoAnnotation>()
 
     private val targetUids = mutableSetOf<String>()
     private val targetAnimators = mutableMapOf<String, ObjectAnimator>()
@@ -93,6 +105,93 @@ class MapController(private val mapView: MapView) {
         locationUpdates
             .onEach { update -> handleLocationUpdate(update) }
             .launchIn(scope)
+    }
+
+    fun bindProtoTargets(targets: StateFlow<List<TargetResponse>>) {
+        targets
+            .onEach { list ->
+                val incoming = list.associateBy { it.id }
+                protoAnnotations.keys.minus(incoming.keys).forEach { removeProtoAnnotation(it) }
+                list.forEach { target ->
+                    val loc = target.tracking_location ?: return@forEach
+                    val lat = loc.latitude / 1e7
+                    val lng = loc.longitude / 1e7
+                    if (lat == 0.0 && lng == 0.0) return@forEach
+                    val point = Point.fromLngLat(lng, lat)
+                    val existing = protoAnnotations[target.id]
+                    if (existing != null) {
+                        animateProtoTo(target.id, existing, point, target.state)
+                    } else {
+                        addProtoAnnotation(target, point)
+                    }
+                }
+            }
+            .launchIn(scope)
+    }
+
+    private fun addProtoAnnotation(target: TargetResponse, point: Point) {
+        val view = annotationManager.addViewAnnotation(
+            R.layout.proto_target_marker,
+            viewAnnotationOptions {
+                geometry(point)
+                allowOverlap(true)
+                allowOverlapWithPuck(true)
+            }
+        )
+        view.findViewById<TextView>(R.id.target_label).text = target.id.toString().takeLast(4)
+        view.findViewById<View>(R.id.target_box).background.mutate().setTint(stateColorInt(target.state))
+        protoAnnotations[target.id] = ProtoAnnotation(view = view, visualPoint = point)
+        logger().debug("MapController: added proto target ${target.id}")
+    }
+
+    private fun removeProtoAnnotation(id: Long) {
+        protoAnnotations.remove(id)?.let { ann ->
+            ann.moveAnimator?.cancel()
+            annotationManager.removeViewAnnotation(ann.view)
+        }
+    }
+
+    private fun animateProtoTo(id: Long, ann: ProtoAnnotation, target: Point, state: TargetState?) {
+        ann.view.findViewById<View>(R.id.target_box).background.mutate().setTint(stateColorInt(state))
+
+        if (ann.visualPoint == target) return
+        ann.moveAnimator?.cancel()
+
+        val fromLat = ann.visualPoint.latitude()
+        val fromLng = ann.visualPoint.longitude()
+        ann.moveAnimator = ValueAnimator.ofFloat(0f, 1f).apply {
+            duration = 1500
+            interpolator = AccelerateDecelerateInterpolator()
+            addUpdateListener { anim ->
+                val t = anim.animatedFraction
+                val pt = Point.fromLngLat(
+                    fromLng + (target.longitude() - fromLng) * t,
+                    fromLat + (target.latitude() - fromLat) * t
+                )
+                ann.visualPoint = pt
+                annotationManager.updateViewAnnotation(ann.view, viewAnnotationOptions {
+                    geometry(pt)
+                    allowOverlap(true)
+                    allowOverlapWithPuck(true)
+                })
+            }
+            addListener(object : AnimatorListenerAdapter() {
+                override fun onAnimationEnd(animation: Animator) {
+                    ann.visualPoint = target
+                    ann.moveAnimator = null
+                }
+            })
+            start()
+        }
+    }
+
+    private fun stateColorInt(state: TargetState?) = when (state) {
+        TargetState.TARGET_STATE_ACTIVE      -> Color.parseColor("#226FEE")
+        TargetState.TARGET_STATE_ACQUIRED    -> Color.parseColor("#1EB982")
+        TargetState.TARGET_STATE_LOST        -> Color.parseColor("#F8C100")
+        TargetState.TARGET_STATE_NEUTRALIZED -> Color.parseColor("#E4591D")
+        TargetState.TARGET_STATE_INACTIVE    -> Color.parseColor("#9B9B9B")
+        else                                 -> Color.parseColor("#5F666C")
     }
 
     private fun colorForUser(uid: String): Int {
@@ -352,6 +451,7 @@ class MapController(private val mapView: MapView) {
             annotationManager.removeViewAnnotation(it.view)
         }
         userAnnotations.clear()
+        protoAnnotations.keys.toList().forEach { removeProtoAnnotation(it) }
         scope.cancel()
     }
 }

@@ -88,6 +88,20 @@ class XTechAtakMap(override val parentLayout: RelativeLayout) : SomewearMap {
         )
     }
 
+    fun centerOn(lat: Double, lng: Double, rightInsetPx: Double = 0.0) {
+        val state = mapView.mapboxMap.cameraState
+        mapView.mapboxMap.flyTo(
+            CameraOptions.Builder()
+                .center(Point.fromLngLat(lng, lat))
+                .zoom(state.zoom)
+                .bearing(state.bearing)
+                .pitch(state.pitch)
+                .padding(EdgeInsets(0.0, 0.0, 0.0, rightInsetPx))
+                .build(),
+            mapAnimationOptions { duration(800) }
+        )
+    }
+
     fun getCurrentStyleUri(): String = when (currentStyle) {
         MapStyleOption.DARK_3D -> Style.DARK
         MapStyleOption.SATELLITE_3D -> Style.SATELLITE_STREETS
